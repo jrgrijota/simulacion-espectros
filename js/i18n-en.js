@@ -229,5 +229,11 @@ window.I18N_EN = {
   "EN REPOSO": "AT REST",
   "Dispara electrones de <strong>{e} eV</strong>. Si llevan al menos la energía de un salto, el átomo sube de nivel.": "Fire <strong>{e} eV</strong> electrons. If they carry at least the energy of a jump, the atom moves up a level.",
   "Pulsa «Disparar» o el cañón.": "Press \"Fire\" or the gun.",
-  "Simulación de espectros atómicos: el experimento con su prisma, el modelo de Bohr del átomo, la escalera de niveles y el espectroscopio. Los mensajes de la simulación se leen en voz alta.": "Atomic spectra simulation: the experiment with its prism, the Bohr model of the atom, the energy-level ladder and the spectroscope. The simulation messages are read aloud."
+  "Simulación de espectros atómicos: el experimento con su prisma, el modelo de Bohr del átomo, la escalera de niveles y el espectroscopio. Los mensajes de la simulación se leen en voz alta.": "Atomic spectra simulation: the experiment with its prism, the Bohr model of the atom, the energy-level ladder and the spectroscope. The simulation messages are read aloud.",
+
+    // ── Aviso de la versión anterior ──
+    "Versión renovada ·": "Redesigned version ·",
+    "abrir la anterior": "open the previous one",
+    "(hasta el 1 de marzo de 2027)": "(until 1 March 2027)",
+    "Cerrar el aviso": "Close the notice",
 };

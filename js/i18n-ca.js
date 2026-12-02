@@ -229,5 +229,11 @@ window.I18N_CA = {
   "EN REPOSO": "EN REPÒS",
   "Dispara electrones de <strong>{e} eV</strong>. Si llevan al menos la energía de un salto, el átomo sube de nivel.": "Dispara electrons de <strong>{e} eV</strong>. Si porten com a mínim l'energia d'un salt, l'àtom puja de nivell.",
   "Pulsa «Disparar» o el cañón.": "Prem «Dispara» o el canó.",
-  "Simulación de espectros atómicos: el experimento con su prisma, el modelo de Bohr del átomo, la escalera de niveles y el espectroscopio. Los mensajes de la simulación se leen en voz alta.": "Simulació d'espectres atòmics: l'experiment amb el seu prisma, el model de Bohr de l'àtom, l'escala de nivells i l'espectroscopi. Els missatges de la simulació es llegeixen en veu alta."
+  "Simulación de espectros atómicos: el experimento con su prisma, el modelo de Bohr del átomo, la escalera de niveles y el espectroscopio. Los mensajes de la simulación se leen en voz alta.": "Simulació d'espectres atòmics: l'experiment amb el seu prisma, el model de Bohr de l'àtom, l'escala de nivells i l'espectroscopi. Els missatges de la simulació es llegeixen en veu alta.",
+
+    // ── Aviso de la versión anterior ──
+    "Versión renovada ·": "Versió renovada ·",
+    "abrir la anterior": "obre l’anterior",
+    "(hasta el 1 de marzo de 2027)": "(fins a l’1 de març de 2027)",
+    "Cerrar el aviso": "Tanca l’avís",
 };

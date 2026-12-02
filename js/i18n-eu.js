@@ -229,5 +229,11 @@ window.I18N_EU = {
   "EN REPOSO": "ATSEDENEAN",
   "Dispara electrones de <strong>{e} eV</strong>. Si llevan al menos la energía de un salto, el átomo sube de nivel.": "Jaurti <strong>{e} eV</strong>-ko elektroiak. Gutxienez jauzi baten energia badaramate, atomoa maila batez igotzen da.",
   "Pulsa «Disparar» o el cañón.": "Sakatu «Jaurti» edo kanoia.",
-  "Simulación de espectros atómicos: el experimento con su prisma, el modelo de Bohr del átomo, la escalera de niveles y el espectroscopio. Los mensajes de la simulación se leen en voz alta.": "Espektro atomikoen simulazioa: esperimentua bere prismarekin, atomoaren Bohrren eredua, energia-mailen eskailera eta espektroskopioa. Simulazioaren mezuak ozen irakurtzen dira."
+  "Simulación de espectros atómicos: el experimento con su prisma, el modelo de Bohr del átomo, la escalera de niveles y el espectroscopio. Los mensajes de la simulación se leen en voz alta.": "Espektro atomikoen simulazioa: esperimentua bere prismarekin, atomoaren Bohrren eredua, energia-mailen eskailera eta espektroskopioa. Simulazioaren mezuak ozen irakurtzen dira.",
+
+    // ── Aviso de la versión anterior ──
+    "Versión renovada ·": "Bertsio berritua ·",
+    "abrir la anterior": "ireki aurrekoa",
+    "(hasta el 1 de marzo de 2027)": "(2027ko martxoaren 1era arte)",
+    "Cerrar el aviso": "Itxi oharra",
 };
