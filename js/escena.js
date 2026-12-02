@@ -310,7 +310,7 @@ function foco(x, y, rx, ry) {
 }
 function textoSis(txt, x, y, fs, col, alin = LEFT, peso = NORMAL, anchoMax = 0) {
     textFont(FUENTE_TEXTO); textSize(fs); textStyle(peso);
-    if (anchoMax) { const w = textWidth(txt); if (w > anchoMax) textSize(fs * anchoMax / w); }
+    if (anchoMax) { const w = textWidth(txt); if (w > anchoMax) textSize(textSize() * anchoMax / w, 'fija'); }   // encoge lo justo para caber
     noStroke(); fill(col); textAlign(alin, BASELINE); text(txt, x, y);
     textStyle(NORMAL); fuenteJuego();
 }
@@ -615,7 +615,12 @@ function drawPanelEstado(m) {
     fuenteJuego(); textStyle(BOLD); textSize(14.5); noStroke(); fill(THEME.text); textAlign(LEFT, BASELINE);
     text(i18n.t('Niveles de energía'), x + pad, dy + 24);
     const wT = textWidth(i18n.t('Niveles de energía')); textStyle(NORMAL);
-    textoSis(compacto ? i18n.t('(altura = energía)') : i18n.t('(la altura es energía, no distancia)'), x + pad + wT + 10, dy + 24, 12.5, THEME.textDim, LEFT, NORMAL, w - 2 * pad - wT - 10);
+    {   // si la frase larga no cabe legible, la corta
+        const anchoN = w - 2 * pad - wT - 10; let nota = i18n.t('(la altura es energía, no distancia)');
+        textFont(FUENTE_TEXTO); textSize(12.5);
+        if (compacto || textWidth(nota) > anchoN) nota = i18n.t('(altura = energía)');
+        textoSis(nota, x + pad + wT + 10, dy + 24, 12.5, THEME.textDim, LEFT, NORMAL, anchoN);
+    }
     // Escalera
     const gy0 = dy + 46, gy1 = y + h - 62, Emax = Math.max(...A.energies) * 1.06;
     const lx0 = x + pad + (compacto ? 46 : 56), lx1 = x + pad + (compacto ? 196 : 222);
@@ -687,8 +692,12 @@ function drawEspectroscopio() {
         sx = x + 262; sw = w - 262 - 18; sy = y + 14; rowH = doble ? 36 : 72;
         fuenteJuego(); textStyle(BOLD); textSize(20); noStroke(); fill('#ffffff'); textAlign(LEFT, BASELINE); text(i18n.t('Espectroscopio'), x + 20, y + 36); textStyle(NORMAL);
         if (doble) {
-            textoSis(i18n.t('arriba, de frente: la luz que'), x + 20, y + 58, 13, '#e3edf5', LEFT, NORMAL, 230);
-            textoSis(i18n.t('atraviesa; abajo, de lado: la que emite'), x + 20, y + 76, 13, '#e3edf5', LEFT, NORMAL, 230);
+            // las dos líneas, del mismo tamaño (el que quepa en las dos)
+            const l1 = i18n.t('arriba, de frente: la luz que'), l2 = i18n.t('atraviesa; abajo, de lado: la que emite');
+            textFont(FUENTE_TEXTO); textStyle(NORMAL); textSize(13);
+            const fsL = textSize() * Math.min(1, 230 / Math.max(textWidth(l1), textWidth(l2)));
+            textSize(fsL, 'fija'); noStroke(); fill('#e3edf5'); textAlign(LEFT, BASELINE);
+            text(l1, x + 20, y + 58); text(l2, x + 20, y + 76); fuenteJuego();
         } else textoSis(F.modo === 'gas' ? i18n.t('la luz del tubo, abierta por el prisma') : i18n.t('la luz de la ampolla, abierta por el prisma'), x + 20, y + 58, 13, '#e3edf5', LEFT, NORMAL, 230);
         textoSis(i18n.t('UV e IR también salen, aunque no se vean'), x + 20, y + 108, 12, '#cfdce8', LEFT, NORMAL, 230);
     }

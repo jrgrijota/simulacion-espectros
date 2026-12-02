@@ -35,7 +35,7 @@ body.haz-continuo .solo-un-electron { display: none !important; }
 .boton-disparar {
     height: calc(var(--u) * 40);
     padding: 0 calc(var(--u) * 14);
-    font-size: calc(var(--u) * 16);
+    font-size: calc(var(--u) * var(--l16));
     border-width: 2.5px;
     border-color: var(--accent);
     white-space: nowrap;
@@ -62,7 +62,7 @@ input[type="range"].arcoiris::-moz-range-progress { background: transparent; }
     position: absolute;
     height: calc(var(--u) * 30);
     padding: 0 calc(var(--u) * 10);
-    font-size: calc(var(--u) * 14);
+    font-size: calc(var(--u) * var(--l14));
     justify-content: center;
     z-index: 3;
 }
@@ -137,7 +137,7 @@ body.modo-fotones.luz-mono.foton-continua .mandos-exp .bloque-mando input[type="
    La regla general «label» de estilo-juego.css les ponía 0,9rem fijos y, en
    pantallas estrechas, se partían en dos líneas y se montaban sobre el deslizador. */
 body .escena .mandos-lienzo .fila-slider label {
-    font: 600 calc(var(--u) * 16) var(--font-fun);
+    font: 600 calc(var(--u) * var(--l16)) var(--font-fun);
     color: var(--title);
     white-space: nowrap;
 }
