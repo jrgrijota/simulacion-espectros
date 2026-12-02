@@ -169,7 +169,7 @@ window.I18N_EN = {
   "atraviesa; abajo, de lado: la que emite": "passes through; bottom, side-on: what it emits",
   "la luz del tubo, abierta por el prisma": "the light from the tube, spread by the prism",
   "la luz de la ampolla, abierta por el prisma": "the light from the bulb, spread by the prism",
-  "UV e IR también salen, aunque no se vean": "UV and IR come out too, though you can't see them",
+  "UV e IR: rayas que no se ven": "UV and IR: unseen lines",
   "no se ve": "not visible",
   "absorción": "absorption",
   "absorción · de frente": "absorption · head-on",

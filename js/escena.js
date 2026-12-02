@@ -699,7 +699,7 @@ function drawEspectroscopio() {
             textSize(fsL, 'fija'); noStroke(); fill('#e3edf5'); textAlign(LEFT, BASELINE);
             text(l1, x + 20, y + 58); text(l2, x + 20, y + 76); fuenteJuego();
         } else textoSis(F.modo === 'gas' ? i18n.t('la luz del tubo, abierta por el prisma') : i18n.t('la luz de la ampolla, abierta por el prisma'), x + 20, y + 58, 13, '#e3edf5', LEFT, NORMAL, 230);
-        textoSis(i18n.t('UV e IR también salen, aunque no se vean'), x + 20, y + 108, 12, '#cfdce8', LEFT, NORMAL, 230);
+        textoSis(i18n.t('UV e IR: rayas que no se ven'), x + 20, y + 108, 15, '#cfdce8', LEFT, NORMAL, 230);
     }
     const uvW = m ? 0 : 70, irW = m ? 0 : 96, gap = m ? 0 : 8;
     const vx = sx + uvW + gap, vw = sw - uvW - irW - 2 * gap, alto = rowH * (doble ? 2 : 1);

@@ -169,7 +169,7 @@ window.I18N_GL = {
   "atraviesa; abajo, de lado: la que emite": "atravesa; abaixo, de lado: a que emite",
   "la luz del tubo, abierta por el prisma": "a luz do tubo, aberta polo prisma",
   "la luz de la ampolla, abierta por el prisma": "a luz da ampola, aberta polo prisma",
-  "UV e IR también salen, aunque no se vean": "UV e IR tamén saen, aínda que non se vexan",
+  "UV e IR: rayas que no se ven": "UV e IR: raias que non se ven",
   "no se ve": "non se ve",
   "absorción": "absorción",
   "absorción · de frente": "absorción · de fronte",

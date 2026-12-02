@@ -169,7 +169,7 @@ window.I18N_EU = {
   "atraviesa; abajo, de lado: la que emite": "duen argia; behean, alboan: igortzen duena",
   "la luz del tubo, abierta por el prisma": "hodiaren argia, prismak zabaldua",
   "la luz de la ampolla, abierta por el prisma": "anpuluaren argia, prismak zabaldua",
-  "UV e IR también salen, aunque no se vean": "UV eta IR ere ateratzen dira, ikusten ez badira ere",
+  "UV e IR: rayas que no se ven": "UV eta IR: marra ikusezinak",
   "no se ve": "ez da ikusten",
   "absorción": "xurgapena",
   "absorción · de frente": "xurgapena · aurrez aurre",

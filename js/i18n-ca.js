@@ -169,7 +169,7 @@ window.I18N_CA = {
   "atraviesa; abajo, de lado: la que emite": "travessa; a baix, de costat: la que emet",
   "la luz del tubo, abierta por el prisma": "la llum del tub, oberta pel prisma",
   "la luz de la ampolla, abierta por el prisma": "la llum de l'ampolla, oberta pel prisma",
-  "UV e IR también salen, aunque no se vean": "UV i IR també surten, encara que no es vegin",
+  "UV e IR: rayas que no se ven": "UV i IR: ratlles que no es veuen",
   "no se ve": "no es veu",
   "absorción": "absorció",
   "absorción · de frente": "absorció · de cara",
