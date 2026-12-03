@@ -33,6 +33,51 @@ const tinta = () => THEME.ink || '#071a2b';
 const fmt = (x, d) => i18n.num(x, d);
 const $ = (id) => document.getElementById(id);
 const nombreDe = (a) => i18n.t(a.name.toLowerCase());
+// ── Capas en caché ───────────────────────────────────────────────
+// Lo que no cambia entre fotogramas (aparatos, rótulos, escalera de niveles,
+// marco del espectroscopio…) se dibuja una sola vez en una capa auxiliar y
+// después solo se copia. Para reutilizar las mismas funciones de dibujo, se
+// cambia por un momento el «renderer» de p5 por el de la capa.
+// capaCache(id, x, y, w, h, clave, dibujar): dibuja en coordenadas del lienzo.
+const CAPAS = {};
+let verFuentes = 0;                                   // sube cuando termina de cargarse una fuente
+if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { verFuentes++; });
+function capaCache(id, x, y, w, h, clave, dibujar) {
+    const pd = pixelDensity();
+    x = Math.max(0, Math.floor(x / 4) * 4); y = Math.max(0, Math.floor(y / 4) * 4);
+    w = Math.ceil((w + 4) / 4) * 4; h = Math.ceil((h + 4) / 4) * 4;
+    const geo = [x, y, w, h, pd].join(',');
+    let c = CAPAS[id];
+    if (!c || c.geo !== geo) {
+        if (c) c.pg.remove();
+        const pg = createGraphics(w, h); pg.pixelDensity(pd);
+        c = CAPAS[id] = { pg, geo, clave: null };
+    }
+    const k = clave + '|' + temaActual() + '|' + verFuentes + '|' + ESC_MOVIL;
+    if (c.clave !== k) {
+        c.clave = k;
+        const inst = p5.instance, rend = inst._renderer, ctx = drawingContext;
+        c.pg.clear();
+        inst._renderer = c.pg._renderer; window.drawingContext = c.pg.drawingContext;
+        try { push(); translate(-x, -y); dibujar(); pop(); }
+        finally { inst._renderer = rend; window.drawingContext = ctx; }
+    }
+    drawingContext.drawImage(c.pg.elt, x, y, w, h);
+}
+// Color p5 → RGB en caché (la conversión de colores de p5 es lenta si se repite)
+const _rgbCache = new Map();
+function rgbDe(c) {
+    let v = _rgbCache.get(c);
+    if (!v) { const o = color(c); v = [red(o), green(o), blue(o)]; if (_rgbCache.size > 200) _rgbCache.clear(); _rgbCache.set(c, v); }
+    return v;
+}
+const _wlRgb = new Map();
+function wlRgb(wl) {
+    let v = _wlRgb.get(wl);
+    if (!v) { const o = wlColor(wl); v = [red(o), green(o), blue(o)]; _wlRgb.set(wl, v); }
+    return v;
+}
+
 // Nombre del elemento con sus formas para las frases: {nombre} (hidrógeno),
 // {el} (el hidrógeno), {del} (del hidrógeno), {X} y {DEL} en mayúsculas.
 // En español las frases usan «el {nombre}»; otros idiomas usan {el} y {del}
@@ -259,9 +304,15 @@ function drawEscena() {
     for (const t of TARJETAS) tarjeta(t);
     const p = puntoObjeto();
     if (!ESC_MOVIL) drawCono(p);
-    push(); translate(OBJ.tx, OBJ.ty); scale(OBJ.s);
-    if (F.modo === 'gas') objetoGas(); else if (F.modo === 'colision') objetoColision(); else objetoFotones();
-    pop();
+    const objeto = F.modo === 'gas' ? objetoGas : F.modo === 'colision' ? objetoColision : objetoFotones;
+    const claveObj = [F.modo, F.luz, F.luz === 'mono' ? F.monoWl : '', F.atom.name, misterio ? 1 : 0, F.eEnergia, F.voltaje, OBJ.tx, OBJ.ty, OBJ.s].join('|');
+    for (const fase of ['fondo', 'din', 'tapa', 'din2']) {
+        if (fase === 'fondo' || fase === 'tapa') {
+            capaCache('obj-' + fase, 0, 0, OBJ.tx + 420 * OBJ.s, OBJ.ty + 350 * OBJ.s, claveObj, () => {
+                push(); translate(OBJ.tx, OBJ.ty); scale(OBJ.s); objeto(fase); pop();
+            });
+        } else { push(); translate(OBJ.tx, OBJ.ty); scale(OBJ.s); objeto(fase); pop(); }
+    }
     noFill(); stroke(THEME.accent); strokeWeight(2.5); circle(p.x, p.y, 18);
     drawModelo();
     const m = mensaje();
@@ -330,21 +381,34 @@ function lectura(x, y, w, num, uni, fs, sub) {
 }
 function electronBola(x, y, r, vx = 0, vy = 0, rastro = null) {
     noStroke();
-    if (rastro) rastro.forEach((p, i) => { const c = color(COL.electron); c.setAlpha(40 + 120 * i / rastro.length); fill(c); circle(p.x, p.y, r * 0.9); });
+    if (rastro) { const [er, eg, eb] = rgbDe(COL.electron); rastro.forEach((p, i) => { fill(er, eg, eb, 40 + 120 * i / rastro.length); circle(p.x, p.y, r * 0.9); }); }
     stroke(tinta()); strokeWeight(2); fill(COL.electron); circle(x, y, 2 * r);
     noStroke(); fill(255, 255, 255, 180); circle(x - r * 0.32, y - r * 0.32, r * 0.66);
 }
 // Fotón como paquete de onda del color de su λ (no como bolita)
-function paquete(x, y, ang, wl, len, amp, alfa = 255) {
-    push(); translate(x, y); rotate(ang); noFill(); strokeCap(ROUND); strokeJoin(ROUND);
-    const curva = () => { beginShape(); for (let i = 0; i <= 24; i++) { const t = i / 24, env = sin(PI * t); vertex((t - 0.5) * len, sin(t * PI * 6) * amp * env); } endShape(); };
-    if (!esVisible(wl)) {
-        stroke(150, 162, 176, alfa); strokeWeight(2.6); drawingContext.setLineDash([3, 3]); curva(); drawingContext.setLineDash([]);
-    } else {
-        const ci = color(tinta()); ci.setAlpha(alfa); stroke(ci); strokeWeight(6); curva();
-        stroke(wlColor(wl, alfa)); strokeWeight(3.2); curva();
+const _curvasPaquete = new Map();
+function curvaPaquete(len, amp) {
+    const k = len + '|' + amp;
+    let c = _curvasPaquete.get(k);
+    if (!c) {
+        c = [];
+        for (let i = 0; i <= 24; i++) { const t = i / 24, env = Math.sin(Math.PI * t); c.push((t - 0.5) * len, Math.sin(t * Math.PI * 6) * amp * env); }
+        _curvasPaquete.set(k, c);
     }
-    pop();
+    return c;
+}
+function paquete(x, y, ang, wl, len, amp, alfa = 255) {
+    const ctx = drawingContext, c = curvaPaquete(len, amp), a = Math.max(0, Math.min(255, alfa)) / 255;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(c[0], c[1]); for (let i = 2; i < c.length; i += 2) ctx.lineTo(c[i], c[i + 1]);
+    if (!esVisible(wl)) {
+        ctx.strokeStyle = `rgba(150,162,176,${a})`; ctx.lineWidth = 2.6; ctx.setLineDash([3, 3]); ctx.stroke();
+    } else {
+        const [tr, tg, tb] = rgbDe(tinta()), [r, g, b] = wlRgb(wl);
+        ctx.strokeStyle = `rgba(${tr},${tg},${tb},${a})`; ctx.lineWidth = 6; ctx.stroke();
+        ctx.strokeStyle = `rgba(${r},${g},${b},${a})`; ctx.lineWidth = 3.2; ctx.stroke();
+    }
+    ctx.restore();
 }
 function lineaDiscontinua(x0, y0, x1, y1, a, b) { drawingContext.setLineDash([a, b]); line(x0, y0, x1, y1); drawingContext.setLineDash([]); }
 function aroDiscontinuo(x, y, d, col, w, a, b) { noFill(); stroke(col); strokeWeight(w); drawingContext.setLineDash([a, b]); circle(x, y, d); drawingContext.setLineDash([]); }
@@ -352,20 +416,26 @@ function aroDiscontinuo(x, y, d, col, w, a, b) { noFill(); stroke(col); strokeWe
 // ── Piezas del experimento (coordenadas del boceto) ──────────────
 // Prisma de vidrio; la luz sale por la cara derecha y baja hacia el
 // espectroscopio. El rojo se desvía menos que el violeta.
-function prisma(px, py) {
+function prisma(px, py, fase) {
     const fx = px + 16, fy = py + 2, X0 = px + 22, X1 = px + 66, Yb = 300;
     const xl = (l) => X0 + (X1 - X0) * (780 - l) / 400;
-    if (F.modo === 'fotones' && F.luz === 'white') {
-        noStroke(); fill(255);
-        const paradas = []; for (let l = 700; l >= 420; l -= 35) paradas.push([(700 - l) / 280, wlColor(l).toString()]);
-        drawingContext.fillStyle = gradLineal(X0, 0, X1, 0, paradas);
-        drawingContext.globalAlpha = 0.85; triangle(fx, fy, X0, Yb, X1, Yb); drawingContext.globalAlpha = 1;
+    if (fase === 'fondo') {
+        if (F.modo === 'fotones' && F.luz === 'white') {
+            noStroke(); fill(255);
+            const paradas = []; for (let l = 700; l >= 420; l -= 35) paradas.push([(700 - l) / 280, wlColor(l).toString()]);
+            drawingContext.fillStyle = gradLineal(X0, 0, X1, 0, paradas);
+            drawingContext.globalAlpha = 0.85; triangle(fx, fy, X0, Yb, X1, Yb); drawingContext.globalAlpha = 1;
+        }
+        return;
+    }
+    if (fase === 'din') {
+      if (F.modo === 'fotones' && F.luz === 'white') {
         // rayas oscuras: lo que se queda el gas
         for (let i = 0; i <= 400; i += 1) {
             const a = F.absorcion[i]; if (a < 0.08) continue;
             stroke(5, 8, 12, a * 230); strokeWeight(2); line(fx, fy, xl(380 + i), Yb);
         }
-    } else {
+      } else {
         const lineas = F.modo === 'fotones' ? [[F.monoWl, 1]] : Object.entries(F.brillo).map(([w, b]) => [+w, Math.min(1, b)]);
         strokeCap(ROUND);
         for (const [w, b] of lineas) {
@@ -373,6 +443,8 @@ function prisma(px, py) {
             const ci = color(tinta()); ci.setAlpha(255 * b); stroke(ci); strokeWeight(7); line(fx, fy, xl(w), Yb);
             stroke(wlColor(w, 255 * b)); strokeWeight(4); line(fx, fy, xl(w), Yb);
         }
+      }
+      return;
     }
     stroke(tinta()); strokeWeight(7); strokeJoin(ROUND); fill(255, 255, 255, 40);
     triangle(px, py - 38, px + 38, py + 30, px - 38, py + 30);
@@ -423,22 +495,43 @@ function rotuloObjeto(l1, l2) {
 }
 function nombreGas() { return misterio ? i18n.t('un gas misterioso') : nombreDe(F.atom); }
 
-function objetoFotones() {
-    foco(200, 150, 170, 170);
+function objetoFotones(fase) {
     const blanca = F.luz === 'white';
+    if (fase === 'din') { prisma(330, 130, 'din'); return; }
+    if (fase === 'din2') {
+        const cols = blanca ? [656, 520, 450, 580, 410, 600] : [F.monoWl];
+        if (!F.fotonUnico || F.fotonesIn.length) { paquetesHaz(100, 149, 160, 149, cols); paquetesHaz(262, 149, 312, 135, cols); }
+        return;
+    }
+    if (fase === 'tapa') {
+        prisma(330, 130, 'tapa');
+        lectura(2, 52, 96, blanca ? i18n.t('Blanca') : String(F.monoWl), blanca ? '' : 'nm', blanca ? 22 : 26);
+        textoSis(i18n.t('▢ gas: en realidad es invisible'), 124, 232, 12, THEME.rotuloObj, LEFT, NORMAL, 200);
+        return;
+    }
+    foco(200, 150, 170, 170);
     rotuloObjeto(i18n.t(blanca ? 'luz blanca → ampolla con {gas}' : 'luz de un solo color → ampolla con {gas}', { gas: nombreGas() }), i18n.t('→ prisma → espectroscopio'));
     const cHaz = blanca ? color(255, 255, 255, 115) : wlColor(F.monoWl, 115);
     noStroke(); fill(cHaz); rect(96, 141, 70, 16);
     quad(256, 143, 318, 128, 318, 140, 256, 157);
     lampara(10, 110, blanca ? '#ffffff' : wlColor(F.monoWl));
     ampolla(200, 150);
-    prisma(330, 130);
-    const cols = blanca ? [656, 520, 450, 580, 410, 600] : [F.monoWl];
-    if (!F.fotonUnico || F.fotonesIn.length) { paquetesHaz(100, 149, 160, 149, cols); paquetesHaz(262, 149, 312, 135, cols); }
-    lectura(2, 52, 96, blanca ? i18n.t('Blanca') : String(F.monoWl), blanca ? '' : 'nm', blanca ? 22 : 26);
-    textoSis(i18n.t('▢ gas: en realidad es invisible'), 124, 232, 12, THEME.rotuloObj, LEFT, NORMAL, 200);
+    prisma(330, 130, 'fondo');
 }
-function objetoColision() {
+function objetoColision(fase) {
+    if (fase === 'din') {
+        if (F.electrones.some(e => !e.collided)) for (let i = 0; i < 3; i++) electronBola(118 + ((F.frames * 2 + i * 13) % 38), 150, 4.5);
+        prisma(330, 130, 'din');
+        return;
+    }
+    if (fase === 'tapa') {
+        ampolla(200, 150);
+        prisma(330, 130, 'tapa');
+        lectura(14, 62, 92, fmt(F.eEnergia, 1), 'eV', 26);
+        textoSis(i18n.t('▢ gas: en realidad es invisible'), 124, 232, 12, THEME.rotuloObj, LEFT, NORMAL, 200);
+        return;
+    }
+    if (fase === 'din2') return;
     foco(200, 150, 170, 170);
     rotuloObjeto(i18n.t('cañón de electrones → ampolla con {gas}', { gas: nombreGas() }), i18n.t('→ prisma → espectroscopio'));
     // Cañón: tubo metálico con el filamento que se ve por la ventana y dos rejillas
@@ -449,11 +542,6 @@ function objetoColision() {
     stroke(tinta()); strokeWeight(2); fill(COL.metal3); rect(74, 134, 8, 32, 2); rect(92, 134, 8, 32, 2);
     metal(40, 172, 34, 48, 0); metal(14, 220, 88, 12, 5);
     textoSis(i18n.t('filamento y rejilla'), 60, 248, 12, THEME.rotuloObj, CENTER);
-    if (F.electrones.some(e => !e.collided)) for (let i = 0; i < 3; i++) electronBola(118 + ((F.frames * 2 + i * 13) % 38), 150, 4.5);
-    ampolla(200, 150);
-    prisma(330, 130);
-    lectura(14, 62, 92, fmt(F.eEnergia, 1), 'eV', 26);
-    textoSis(i18n.t('▢ gas: en realidad es invisible'), 124, 232, 12, THEME.rotuloObj, LEFT, NORMAL, 200);
 }
 // Color del tubo encendido: la mezcla de las rayas que está emitiendo
 function luzTubo() {
@@ -466,7 +554,10 @@ function luzTubo() {
     const m = Math.max(r, g, b) || 1;
     return { col: color(r / m * 255, g / m * 255, b / m * 255), a: Math.min(1, s / 1.2) };
 }
-function objetoGas() {
+function objetoGas(fase) {
+    if (fase === 'tapa') { prisma(330, 130, 'tapa'); lectura(10, 150, 96, fmt(F.voltaje, 1), 'eV', 26, i18n.t('energía de los e⁻')); return; }
+    if (fase === 'din2') return;
+    if (fase === 'fondo') {
     foco(150, 150, 170, 170);
     rotuloObjeto(i18n.t('tubo de descarga con {gas}', { gas: nombreGas() }), i18n.t('→ prisma → espectroscopio'));
     // Fuente de alimentación
@@ -478,6 +569,8 @@ function objetoGas() {
     metal(196, 54, 10, 210, 4); metal(150, 66, 56, 12, 5); metal(150, 232, 56, 12, 5);
     noFill(); stroke(COL.cableRojo); strokeWeight(4); bezier(112, 70, 70, 70, 70, 262, 90, 262);
     stroke(tinta()); bezier(112, 240, 90, 240, 100, 262, 110, 262);
+    return;
+    }
     const luz = luzTubo();
     // Halo: la luz que sale del tubo (esto sí se ve)
     if (luz) {
@@ -502,38 +595,50 @@ function objetoGas() {
     textoSis('−', 96, 80, 18, THEME.rotuloObj, CENTER, BOLD); textoSis('+', 96, 246, 18, THEME.rotuloObj, CENTER, BOLD);
     if (luz) { const c = color(luz.col); c.setAlpha(115 * luz.a); noStroke(); fill(c); quad(152, 146, 312, 124, 314, 134, 152, 156); }
     else textoSis(i18n.t('▢ gas: en realidad es invisible'), 176, 232, 12, THEME.rotuloObj, LEFT, NORMAL, 150);
-    prisma(330, 130);
-    lectura(10, 150, 96, fmt(F.voltaje, 1), 'eV', 26, i18n.t('energía de los e⁻'));
+    prisma(330, 130, 'din');
 }
 
 // ── Modelo ───────────────────────────────────────────────────────
 function drawModelo() {
-    const { cx, cy, r } = MODELO, k = r / 182;
-    noStroke(); fill(THEME.modelBg); circle(cx, cy, 2 * r);
+    const { cx, cy, r } = MODELO, k = r / 182, grosor = ESC_MOVIL ? 8 : 10, gas = F.modo === 'gas';
+    // Capa fija: fondo, órbitas (en un solo átomo), marco, rótulo y leyenda
+    const dx = ESC_MOVIL ? 206 : 220;
+    const x0 = Math.min(cx - r - 8, ROT_MODELO.x - 6, LEYENDA.x - 6), x1 = Math.max(cx + r + 8, ROT_MODELO.x + ROT_MODELO.w + 6, LEYENDA.x + dx + 160);
+    const y0 = cy - r - 8, y1 = Math.max(ROT_MODELO.y + 40, LEYENDA.y + 36);
+    const clave = [gas, gas ? '' : F.atom.name + F.nivel, ROT_MODELO.x, ROT_MODELO.y, LEYENDA.x, LEYENDA.y, r, cx, cy].join('|');
+    capaCache('modelo', x0, y0, x1 - x0, y1 - y0, clave, () => {
+        noStroke(); fill(THEME.modelBg); circle(cx, cy, 2 * r);
+        if (!gas) {
+            push(); drawingContext.save(); drawingContext.beginPath(); drawingContext.arc(cx, cy, r, 0, Math.PI * 2); drawingContext.clip();
+            translate(cx, cy); scale(k); orbitas(F.atom.radii, F.nivel, true);
+            drawingContext.restore(); pop();
+        }
+        noFill(); stroke(tinta()); strokeWeight(grosor); circle(cx, cy, 2 * r);
+        stroke(THEME.accent); strokeWeight(3); drawingContext.setLineDash([12, 7]); circle(cx, cy, 2 * r); drawingContext.setLineDash([]);
+        // Rótulo del modelo
+        const rt = ROT_MODELO;
+        stroke(THEME.accent); strokeWeight(2.5); fill(THEME.pillBg || '#0f2c45'); rect(rt.x, rt.y, rt.w, 34, 17);
+        fuenteJuego(); textStyle(BOLD); noStroke(); fill(THEME.text); textAlign(CENTER, CENTER);
+        let txt = gas ? i18n.t('Modelo: así imaginamos los átomos del gas') : i18n.t('Modelo de Bohr: así imaginamos el átomo');
+        if (ESC_MOVIL) txt = gas ? i18n.t('Modelo de los átomos del gas') : i18n.t('Modelo de Bohr del átomo');
+        textSize(16); if (textWidth(txt) > rt.w - 24) textSize(16 * (rt.w - 24) / textWidth(txt));
+        text(txt, rt.x + rt.w / 2, rt.y + 17);
+        textStyle(NORMAL);
+        drawLeyenda(LEYENDA.x, LEYENDA.y);
+    });
+    // Lo que se mueve, recortado dentro del marco
     push();
-    drawingContext.save(); drawingContext.beginPath(); drawingContext.arc(cx, cy, r, 0, Math.PI * 2); drawingContext.clip();
+    drawingContext.save(); drawingContext.beginPath(); drawingContext.arc(cx, cy, r - grosor / 2, 0, Math.PI * 2); drawingContext.clip();
     translate(cx, cy); scale(k);
-    if (F.modo === 'gas') modeloGas(); else modeloAtomo();
+    if (gas) modeloGas(); else modeloAtomo();
     drawingContext.restore();
     pop();
-    noFill(); stroke(tinta()); strokeWeight(ESC_MOVIL ? 8 : 10); circle(cx, cy, 2 * r);
-    stroke(THEME.accent); strokeWeight(3); drawingContext.setLineDash([12, 7]); circle(cx, cy, 2 * r); drawingContext.setLineDash([]);
-    // Rótulo del modelo
-    const rt = ROT_MODELO;
-    stroke(THEME.accent); strokeWeight(2.5); fill(THEME.pillBg || '#0f2c45'); rect(rt.x, rt.y, rt.w, 34, 17);
-    fuenteJuego(); textStyle(BOLD); noStroke(); fill(THEME.text); textAlign(CENTER, CENTER);
-    let txt = F.modo === 'gas' ? i18n.t('Modelo: así imaginamos los átomos del gas') : i18n.t('Modelo de Bohr: así imaginamos el átomo');
-    if (ESC_MOVIL) txt = F.modo === 'gas' ? i18n.t('Modelo de los átomos del gas') : i18n.t('Modelo de Bohr del átomo');
-    textSize(16); if (textWidth(txt) > rt.w - 24) textSize(16 * (rt.w - 24) / textWidth(txt));
-    text(txt, rt.x + rt.w / 2, rt.y + 17);
-    textStyle(NORMAL);
-    drawLeyenda(LEYENDA.x, LEYENDA.y);
 }
 function orbitas(radios, nivelAct, conRotulo, escala = 1) {
     radios.forEach((rr, i) => {
         const act = i === nivelAct;
         noFill(); stroke(act ? THEME.orbitaAct : THEME.orbita); strokeWeight(escala < 1 ? (act ? 2 : 1.2) : (act ? 2.6 : 1.6));
-        if (!act) { const c = color(THEME.orbita); c.setAlpha(150); stroke(c); }
+        if (!act) { const [r, g, b] = rgbDe(THEME.orbita); stroke(r, g, b, 150); }
         circle(0, 0, 2 * rr * escala);
         // Las órbitas de fuera llevan el rótulo por dentro, para que no lo corte el borde del modelo
         if (conRotulo) { const fuera = rr > 150;
@@ -546,7 +651,7 @@ function nucleo(r, col) {
 }
 function modeloAtomo() {
     const A = F.atom;
-    orbitas(A.radii, F.nivel, true);
+    // (las órbitas están en la capa fija de drawModelo)
     // Huella del salto: dónde estaba el electrón y por dónde ha saltado
     const s = F.saltoDesde, edad = s ? F.frames - s.t : 999;
     const ex = Math.cos(F.angulo) * F.rElectron, ey = Math.sin(F.angulo) * F.rElectron;
@@ -595,80 +700,88 @@ function drawLeyenda(x, y) {
 let rotuloTag = '', rotuloDesde = -1e9, mensajeCache = { clave: '' };
 function drawPanelEstado(m) {
     const { x, y, w, h, compacto } = PANEL, pad = 24, A = F.atom;
-    tarjeta({ x, y, w, h }, THEME.pillBg || THEME.panelBg, 20);
     if (m.tag !== rotuloTag) { rotuloTag = m.tag; rotuloDesde = millis(); }
-    fuenteJuego();
-    const th = etiquetaRotulo(m.tag, m.col, x + pad, y + 20, compacto ? 15 : 16.5, rotuloDesde).h;
     const fsMsg = compacto ? 17 : 18.5, lead = fsMsg + 7;
-    textSize(fsMsg);
-    const clave = m.txt + '|' + fsMsg + '|' + w + '|' + textFont();
-    if (clave !== mensajeCache.clave) {
-        let lineas = partirRico(trozosRicos(m.txt), w - 2 * pad), fs = fsMsg;
-        if (lineas.length > 4) { fs = fsMsg - 2; textSize(fs); lineas = partirRico(trozosRicos(m.txt), w - 2 * pad); }
-        mensajeCache = { clave, lineas, fs };
-    }
-    textSize(mensajeCache.fs); noStroke(); fill(THEME.text);
-    const yMsg = y + 20 + th + 16;
-    textoRico(mensajeCache.lineas.slice(0, 5), x + pad, yMsg, mensajeCache.fs + 7);
-    let dy = yMsg + 4 * lead + 2;
-    stroke(THEME.border); strokeWeight(1.5); line(x + pad, dy, x + w - pad, dy);
-    fuenteJuego(); textStyle(BOLD); textSize(14.5); noStroke(); fill(THEME.text); textAlign(LEFT, BASELINE);
-    text(i18n.t('Niveles de energía'), x + pad, dy + 24);
-    const wT = textWidth(i18n.t('Niveles de energía')); textStyle(NORMAL);
-    {   // si la frase larga no cabe legible, la corta
-        const anchoN = w - 2 * pad - wT - 10; let nota = i18n.t('(la altura es energía, no distancia)');
-        textFont(FUENTE_TEXTO); textSize(12.5);
-        if (compacto || textWidth(nota) > anchoN) nota = i18n.t('(altura = energía)');
-        textoSis(nota, x + pad + wT + 10, dy + 24, 12.5, THEME.textDim, LEFT, NORMAL, anchoN);
-    }
-    // Escalera
-    const gy0 = dy + 46, gy1 = y + h - 62, Emax = Math.max(...A.energies) * 1.06;
-    const lx0 = x + pad + (compacto ? 46 : 56), lx1 = x + pad + (compacto ? 196 : 222);
-    const Y = (e) => gy1 - (gy1 - gy0) * e / Emax;
-    if (misterio) {
-        textoSis(i18n.t('La escalera de este gas se verá al acertar.'), x + w / 2, (gy0 + gy1) / 2, 15, THEME.textDim, CENTER);
-    } else {
-        const nAct = F.modo === 'gas' ? -1 : F.nivel;
-        A.energies.forEach((e, i) => {
-            const yy = Y(e), act = i === nAct;
-            stroke(act ? THEME.text : THEME.textDim); strokeWeight(act ? 3 : 1.8); line(lx0, yy, lx1, yy);
-            textoSis(A.levelLabels[i], lx0 - 10, yy + 5, 13.5, act ? THEME.text : THEME.textDim, RIGHT);
-            textoSis(fmt(e, 2) + ' eV', lx1 + 10, yy + 5, 13, THEME.textDim, LEFT);
-            if (F.modo === 'colision' && i > 0) {
-                const llega = F.eEnergia >= e - A.energies[0] - 1e-9;
-                textoSis(llega ? i18n.t('✓ llega') : i18n.t('✗ no llega'), lx1 + (compacto ? 62 : 66), yy + 5, 12.5, llega ? THEME.liquid : THEME.heat, LEFT, BOLD);
-            }
-        });
-        if (F.modo !== 'gas') {
-            const s = ultimoSalto;
-            if (s && F.frames - s.t < 240 && s.de != null && s.a != null) {
-                const col = s.tipo === 'exc' ? color(COL.electron) : colorWl(s.wl), xa = lx0 + 70;
-                flechaNivel(xa, Y(A.energies[s.de]), Y(A.energies[s.a]), col);
-                const ym = (Y(A.energies[s.de]) + Y(A.energies[s.a])) / 2, dE = Math.abs(A.energies[s.a] - A.energies[s.de]);
-                textoSis('ΔE = ' + fmt(dE, 2) + ' eV', xa + 18, ym - (s.wl ? 4 : -5), 14, THEME.text, LEFT, BOLD);
-                if (s.wl) textoSis('↔ λ = ' + s.wl + ' nm', xa + 18, ym + 16, 14, esVisible(s.wl) ? colorTexto(s.wl) : THEME.textDim, LEFT, BOLD);
-            }
-            electronBola(lx0 + (compacto ? 130 : 140), Y(A.energies[F.nivel]), 7);
-        } else {
-            const vis = A.transitions.filter(t => t.visible);
-            vis.forEach((t, j) => {
-                const b = Math.min(1, F.brillo[t.wl] || 0); if (b < 0.03) return;
-                const c = colorWl(t.wl); c.setAlpha(80 + 175 * b);
-                flechaNivel(lx0 + 24 + j * 36, Y(A.energies[t.to]), Y(A.energies[t.from]), c);
-            });
-        }
-    }
-    stroke(THEME.border); strokeWeight(1.5); line(x + pad, y + h - 50, x + w - pad, y + h - 50);
     const pie = F.modo === 'gas'
         ? i18n.t('Excitados: <strong>{x} de {n}</strong> · fotones: <strong>{f}</strong>', { x: F.gasAtomos.filter(a => a.level > 0).length, n: F.gasAtomos.length, f: F.gasTotal })
         : i18n.t('Absorbidos: <strong>{a}</strong> · emitidos: <strong>{e}</strong>', { a: F.absCount, e: F.emiCount });
-    const anchoPie = w - 2 * pad - 132;
-    textFont(FUENTE_TEXTO); textSize(compacto ? 14 : 15); textStyle(BOLD);
-    const wPie = textWidth(pie.replace(/<[^>]+>/g, '')); textStyle(NORMAL);
-    if (wPie > anchoPie) textSize((compacto ? 14 : 15) * anchoPie / wPie);
-    noStroke(); fill(THEME.text);
-    textoRico(partirRico(trozosRicos(pie), anchoPie + 4), x + pad, y + h - 34, 18);
+    // Geometría de la escalera (la usan la capa fija y lo que se mueve)
+    const th = 2 * (compacto ? 15 : 16.5);
+    const yMsg = y + 20 + th + 16, dy = yMsg + 4 * lead + 2;
+    const gy0 = dy + 46, gy1 = y + h - 62, Emax = Math.max(...A.energies) * 1.06;
+    const lx0 = x + pad + (compacto ? 46 : 56), lx1 = x + pad + (compacto ? 196 : 222);
+    const Y = (e) => gy1 - (gy1 - gy0) * e / Emax;
+    // Capa fija: tarjeta, mensaje, escalera con sus rótulos y el pie
+    const clave = [m.txt, pie, F.modo, A.name, misterio ? 1 : 0, F.modo === 'gas' ? -1 : F.nivel, F.modo === 'colision' ? F.eEnergia : '', x, y, w, h].join('|');
+    capaCache('panel', x - 8, y - 8, w + 16, h + 20, clave, () => {
+        tarjeta({ x, y, w, h }, THEME.pillBg || THEME.panelBg, 20);
+        fuenteJuego();
+        textSize(fsMsg);
+        const ck = m.txt + '|' + fsMsg + '|' + w + '|' + textFont();
+        if (ck !== mensajeCache.clave) {
+            let lineas = partirRico(trozosRicos(m.txt), w - 2 * pad), fs = fsMsg;
+            if (lineas.length > 4) { fs = fsMsg - 2; textSize(fs); lineas = partirRico(trozosRicos(m.txt), w - 2 * pad); }
+            mensajeCache = { clave: ck, lineas, fs };
+        }
+        textSize(mensajeCache.fs); noStroke(); fill(THEME.text);
+        textoRico(mensajeCache.lineas.slice(0, 5), x + pad, yMsg, mensajeCache.fs + 7);
+        stroke(THEME.border); strokeWeight(1.5); line(x + pad, dy, x + w - pad, dy);
+        fuenteJuego(); textStyle(BOLD); textSize(14.5); noStroke(); fill(THEME.text); textAlign(LEFT, BASELINE);
+        text(i18n.t('Niveles de energía'), x + pad, dy + 24);
+        const wT = textWidth(i18n.t('Niveles de energía')); textStyle(NORMAL);
+        {   // si la frase larga no cabe legible, la corta
+            const anchoN = w - 2 * pad - wT - 10; let nota = i18n.t('(la altura es energía, no distancia)');
+            textFont(FUENTE_TEXTO); textSize(12.5);
+            if (compacto || textWidth(nota) > anchoN) nota = i18n.t('(altura = energía)');
+            textoSis(nota, x + pad + wT + 10, dy + 24, 12.5, THEME.textDim, LEFT, NORMAL, anchoN);
+        }
+        if (misterio) {
+            textoSis(i18n.t('La escalera de este gas se verá al acertar.'), x + w / 2, (gy0 + gy1) / 2, 15, THEME.textDim, CENTER);
+        } else {
+            const nAct = F.modo === 'gas' ? -1 : F.nivel;
+            A.energies.forEach((e, i) => {
+                const yy = Y(e), act = i === nAct;
+                stroke(act ? THEME.text : THEME.textDim); strokeWeight(act ? 3 : 1.8); line(lx0, yy, lx1, yy);
+                textoSis(A.levelLabels[i], lx0 - 10, yy + 5, 13.5, act ? THEME.text : THEME.textDim, RIGHT);
+                textoSis(fmt(e, 2) + ' eV', lx1 + 10, yy + 5, 13, THEME.textDim, LEFT);
+                if (F.modo === 'colision' && i > 0) {
+                    const llega = F.eEnergia >= e - A.energies[0] - 1e-9;
+                    textoSis(llega ? i18n.t('✓ llega') : i18n.t('✗ no llega'), lx1 + (compacto ? 62 : 66), yy + 5, 12.5, llega ? THEME.liquid : THEME.heat, LEFT, BOLD);
+                }
+            });
+        }
+        stroke(THEME.border); strokeWeight(1.5); line(x + pad, y + h - 50, x + w - pad, y + h - 50);
+        const anchoPie = w - 2 * pad - 132;
+        textFont(FUENTE_TEXTO); textSize(compacto ? 14 : 15); textStyle(BOLD);
+        const wPie = textWidth(pie.replace(/<[^>]+>/g, '')); textStyle(NORMAL);
+        if (wPie > anchoPie) textSize((compacto ? 14 : 15) * anchoPie / wPie);
+        noStroke(); fill(THEME.text);
+        textoRico(partirRico(trozosRicos(pie), anchoPie + 4), x + pad, y + h - 34, 18);
+        fuenteJuego();
+    });
+    // Lo que cambia: el rótulo de estado, las flechas de salto y el electrón
     fuenteJuego();
+    etiquetaRotulo(m.tag, m.col, x + pad, y + 20, compacto ? 15 : 16.5, rotuloDesde);
+    fuenteJuego();
+    if (misterio) return;
+    if (F.modo !== 'gas') {
+        const s = ultimoSalto;
+        if (s && F.frames - s.t < 240 && s.de != null && s.a != null) {
+            const col = s.tipo === 'exc' ? color(COL.electron) : colorWl(s.wl), xa = lx0 + 70;
+            flechaNivel(xa, Y(A.energies[s.de]), Y(A.energies[s.a]), col);
+            const ym = (Y(A.energies[s.de]) + Y(A.energies[s.a])) / 2, dE = Math.abs(A.energies[s.a] - A.energies[s.de]);
+            textoSis('ΔE = ' + fmt(dE, 2) + ' eV', xa + 18, ym - (s.wl ? 4 : -5), 14, THEME.text, LEFT, BOLD);
+            if (s.wl) textoSis('↔ λ = ' + s.wl + ' nm', xa + 18, ym + 16, 14, esVisible(s.wl) ? colorTexto(s.wl) : THEME.textDim, LEFT, BOLD);
+        }
+        electronBola(lx0 + (compacto ? 130 : 140), Y(A.energies[F.nivel]), 7);
+    } else {
+        const vis = A.transitions.filter(t => t.visible);
+        vis.forEach((t, j) => {
+            const b = Math.min(1, F.brillo[t.wl] || 0); if (b < 0.03) return;
+            const c = colorWl(t.wl); c.setAlpha(80 + 175 * b);
+            flechaNivel(lx0 + 24 + j * 36, Y(A.energies[t.to]), Y(A.energies[t.from]), c);
+        });
+    }
 }
 function flechaNivel(xa, yDe, yA, col) {
     const sube = yA < yDe, punta = sube ? yA : yA, d = sube ? 1 : -1;
@@ -681,62 +794,92 @@ function flechaNivel(xa, yDe, yA, col) {
 // ── Espectroscopio (tira inferior) ───────────────────────────────
 function drawEspectroscopio() {
     const { x, y, w, h } = ESPEC, m = ESC_MOVIL, doble = F.modo === 'fotones';
-    if (THEME.fun) { noStroke(); fill(tinta()); rect(x + 4, y + 5, w, h, 16); }
-    metal(x, y, w, h, 16, 3);
     let sx, sw, sy, rowH;
-    if (m) {
-        sx = x + 14; sw = w - 28; sy = y + 46; rowH = doble ? 40 : 56;
-        fuenteJuego(); textStyle(BOLD); textSize(17); noStroke(); fill('#ffffff'); textAlign(LEFT, BASELINE); text(i18n.t('Espectroscopio'), x + 16, y + 28); textStyle(NORMAL);
-        textoSis(i18n.t('λ en nm'), x + w - 16, y + 28, 12.5, '#dde9f3', RIGHT);
-    } else {
-        sx = x + 262; sw = w - 262 - 18; sy = y + 14; rowH = doble ? 36 : 72;
-        fuenteJuego(); textStyle(BOLD); textSize(20); noStroke(); fill('#ffffff'); textAlign(LEFT, BASELINE); text(i18n.t('Espectroscopio'), x + 20, y + 36); textStyle(NORMAL);
-        if (doble) {
-            // las dos líneas, del mismo tamaño (el que quepa en las dos)
-            const l1 = i18n.t('arriba, de frente: la luz que'), l2 = i18n.t('atraviesa; abajo, de lado: la que emite');
-            textFont(FUENTE_TEXTO); textStyle(NORMAL); textSize(13);
-            const fsL = textSize() * Math.min(1, 230 / Math.max(textWidth(l1), textWidth(l2)));
-            textSize(fsL, 'fija'); noStroke(); fill('#e3edf5'); textAlign(LEFT, BASELINE);
-            text(l1, x + 20, y + 58); text(l2, x + 20, y + 76); fuenteJuego();
-        } else textoSis(F.modo === 'gas' ? i18n.t('la luz del tubo, abierta por el prisma') : i18n.t('la luz de la ampolla, abierta por el prisma'), x + 20, y + 58, 13, '#e3edf5', LEFT, NORMAL, 230);
-        textoSis(i18n.t('UV e IR: rayas que no se ven'), x + 20, y + 108, 15, '#cfdce8', LEFT, NORMAL, 230);
-    }
+    if (m) { sx = x + 14; sw = w - 28; sy = y + 46; rowH = doble ? 40 : 56; }
+    else { sx = x + 262; sw = w - 262 - 18; sy = y + 14; rowH = doble ? 36 : 72; }
     const uvW = m ? 0 : 70, irW = m ? 0 : 96, gap = m ? 0 : 8;
     const vx = sx + uvW + gap, vw = sw - uvW - irW - 2 * gap, alto = rowH * (doble ? 2 : 1);
     const X = (l) => vx + vw * (l - 380) / 400;
-    noStroke(); fill(tinta()); rect(sx - 4, sy - 4, sw + 8, alto + 8, 10);
+    const yEm = doble ? sy + rowH : sy, hEm = rowH;
+    const ry = sy + alto + 6;
+    // En el móvil, las rayas de UV e IR que se leen bajo la regla
+    let lista = [];
+    if (m) {
+        const ext = Object.entries(F.extLineas).filter(([k, v]) => v > 0.28 && (+k < 380 || (+k > 780 && +k <= 3000))).map(([k]) => +k).sort((a, b) => a - b);
+        lista = [...new Set(ext)].filter((l, i, arr) => !arr.some(o => o !== l && Math.abs(o - l) <= 3 && (F.extLineas[o] || 0) > (F.extLineas[l] || 0)));
+    }
+    // Capa fija: marco, rótulos, cajas UV e IR, fondo de los espectros y regla
+    capaCache('espec', x - 4, y - 4, w + 12, h + 16, [doble, F.modo, x, y, w, h, lista.join(',')].join('|'), () => {
+        if (THEME.fun) { noStroke(); fill(tinta()); rect(x + 4, y + 5, w, h, 16); }
+        metal(x, y, w, h, 16, 3);
+        if (m) {
+            fuenteJuego(); textStyle(BOLD); textSize(17); noStroke(); fill('#ffffff'); textAlign(LEFT, BASELINE); text(i18n.t('Espectroscopio'), x + 16, y + 28); textStyle(NORMAL);
+            textoSis(i18n.t('λ en nm'), x + w - 16, y + 28, 12.5, '#dde9f3', RIGHT);
+        } else {
+            fuenteJuego(); textStyle(BOLD); textSize(20); noStroke(); fill('#ffffff'); textAlign(LEFT, BASELINE); text(i18n.t('Espectroscopio'), x + 20, y + 36); textStyle(NORMAL);
+            if (doble) {
+                // las dos líneas, del mismo tamaño (el que quepa en las dos)
+                const l1 = i18n.t('arriba, de frente: la luz que'), l2 = i18n.t('atraviesa; abajo, de lado: la que emite');
+                textFont(FUENTE_TEXTO); textStyle(NORMAL); textSize(13);
+                const fsL = textSize() * Math.min(1, 230 / Math.max(textWidth(l1), textWidth(l2)));
+                textSize(fsL, 'fija'); noStroke(); fill('#e3edf5'); textAlign(LEFT, BASELINE);
+                text(l1, x + 20, y + 58); text(l2, x + 20, y + 76); fuenteJuego();
+            } else textoSis(F.modo === 'gas' ? i18n.t('la luz del tubo, abierta por el prisma') : i18n.t('la luz de la ampolla, abierta por el prisma'), x + 20, y + 58, 13, '#e3edf5', LEFT, NORMAL, 230);
+            textoSis(i18n.t('UV e IR: rayas que no se ven'), x + 20, y + 108, 15, '#cfdce8', LEFT, NORMAL, 230);
+        }
+        noStroke(); fill(tinta()); rect(sx - 4, sy - 4, sw + 8, alto + 8, 10);
+        if (!m) {
+            fill('#1a1030'); rect(sx, sy, uvW, alto, 6);
+            textoSis('UV', sx + uvW / 2, sy + alto / 2 - 2, 14, '#b48cff', CENTER, BOLD);
+            textoSis(i18n.t('no se ve'), sx + uvW / 2, sy + alto / 2 + 15, 11, '#9c86c9', CENTER, NORMAL, uvW - 6);
+            const ix = vx + vw + gap;
+            noStroke(); fill('#2a1208'); rect(ix, sy, irW, alto, 6);
+            textoSis('IR', ix + irW / 2, sy + alto / 2 - 2, 14, '#ff9a6a', CENTER, BOLD);
+            textoSis(i18n.t('no se ve'), ix + irW / 2, sy + alto / 2 + 15, 11, '#c98a6a', CENTER, NORMAL, irW - 6);
+        }
+        if (doble) {
+            noStroke(); fill(255);
+            const paradas = []; for (let l = 380; l <= 780; l += 20) paradas.push([(l - 380) / 400, wlColor(l).toString()]);
+            drawingContext.fillStyle = gradLineal(vx, 0, vx + vw, 0, paradas);
+            rect(vx, sy, vw, rowH - 2, 4, 4, 0, 0);
+        }
+        noStroke(); fill(COL.ventana); rect(vx, yEm, vw, hEm, doble ? 0 : 4);
+        // Regla en papel
+        stroke(tinta()); strokeWeight(1.5); fill(THEME.paper || '#d6e6f3'); rect(vx, ry, vw, 22, 4);
+        for (let l = 400; l <= 750; l += (m ? 50 : 25)) {
+            const px = X(l), grande = l % 50 === 0;
+            stroke(THEME.paperInk || '#24323f'); strokeWeight(1.5); line(px, ry, px, ry + (grande ? 8 : 5));
+            if (grande && (!m || l % 100 === 0)) textoSis(l + (l === 750 && !m ? ' nm' : ''), px, ry + 19, 11.5, THEME.paperInk || '#24323f', CENTER);
+        }
+        if (m) {
+            textoSis(lista.length ? i18n.t('UV e IR (no se ven): {lista}', { lista: lista.map(l => l + ' nm').join(' · ') }) : i18n.t('UV e IR (no se ven): ninguna raya todavía'),
+                vx, ry + 46, 12.5, '#e3edf5', LEFT, NORMAL, vw);
+        }
+    });
+    // Rayas de IR (escritorio)
     if (!m) {
-        fill('#1a1030'); rect(sx, sy, uvW, alto, 6);
-        textoSis('UV', sx + uvW / 2, sy + alto / 2 - 2, 14, '#b48cff', CENTER, BOLD);
-        textoSis(i18n.t('no se ve'), sx + uvW / 2, sy + alto / 2 + 15, 11, '#9c86c9', CENTER, NORMAL, uvW - 6);
         const ix = vx + vw + gap;
-        noStroke(); fill('#2a1208'); rect(ix, sy, irW, alto, 6);
-        textoSis('IR', ix + irW / 2, sy + alto / 2 - 2, 14, '#ff9a6a', CENTER, BOLD);
-        textoSis(i18n.t('no se ve'), ix + irW / 2, sy + alto / 2 + 15, 11, '#c98a6a', CENTER, NORMAL, irW - 6);
         let fuerte = null;
+        noStroke();
         for (const [k, v] of Object.entries(F.extLineas)) {
             const l = +k; if (l <= 780 || l > 3000 || v < 0.02) continue;
             const px = ix + 6 + (irW - 12) * (l - 780) / 2220;
-            noStroke(); fill(255, 122, 64, 60 * v); rect(px - 2.5, sy + 2, 5, alto - 4);
+            fill(255, 122, 64, 60 * v); rect(px - 2.5, sy + 2, 5, alto - 4);
             fill(255, 122, 64, 235 * v); rect(px - 0.8, sy + 2, 1.6, alto - 4);
             if (v > 0.28 && (!fuerte || v > fuerte.v)) fuerte = { l, v };
         }
         if (fuerte) textoSis(fuerte.l + ' nm', ix + irW / 2, sy + alto - 4, 10.5, '#ffd2bd', CENTER, BOLD);
     }
+    // Rayas visibles: absorción (arriba) y emisión
+    const ctx = drawingContext;
     if (doble) {
-        noStroke(); fill(255);
-        const paradas = []; for (let l = 380; l <= 780; l += 20) paradas.push([(l - 380) / 400, wlColor(l).toString()]);
-        drawingContext.fillStyle = gradLineal(vx, 0, vx + vw, 0, paradas);
-        rect(vx, sy, vw, rowH - 2, 4, 4, 0, 0);
-        for (let i = 0; i <= 400; i++) { const a = F.absorcion[i]; if (a < 0.01) continue; fill(5, 8, 12, a * 255); rect(X(380 + i) - 1.4, sy, 2.8, rowH - 2); }
+        for (let i = 0; i <= 400; i++) { const a = F.absorcion[i]; if (a < 0.01) continue; ctx.fillStyle = `rgba(5,8,12,${Math.min(1, a)})`; ctx.fillRect(X(380 + i) - 1.4, sy, 2.8, rowH - 2); }
     }
-    const yEm = doble ? sy + rowH : sy, hEm = doble ? rowH : rowH;
-    noStroke(); fill(COL.ventana); rect(vx, yEm, vw, hEm, doble ? 0 : 4);
     for (let i = 0; i <= 400; i++) {
         const a = F.espectro[i]; if (a < 0.01) continue;
-        const px = X(380 + i);
-        fill(wlColor(380 + i, a * 70)); rect(px - 2, yEm, 4, hEm);
-        fill(wlColor(380 + i, a * 245)); rect(px - 0.8, yEm, 1.6, hEm);
+        const px = X(380 + i), [r, g, b] = wlRgb(380 + i);
+        ctx.fillStyle = `rgba(${r},${g},${b},${Math.min(1, a * 70 / 255)})`; ctx.fillRect(px - 2, yEm, 4, hEm);
+        ctx.fillStyle = `rgba(${r},${g},${b},${Math.min(1, a * 245 / 255)})`; ctx.fillRect(px - 0.8, yEm, 1.6, hEm);
     }
     // Recuento de fotones por raya en el tubo de gas
     if (F.modo === 'gas' && !m) {
@@ -745,13 +888,16 @@ function drawEspectroscopio() {
             textoSis(String(n), X(t.wl) + 6, yEm + 14, 11, '#dfe9f2', LEFT, BOLD);
         }
     }
-    if (doble) {
-        const et = m ? i18n.t('absorción') : i18n.t('absorción · de frente');
-        textSize(12.5); textFont(FUENTE_TEXTO); textStyle(BOLD);
-        noStroke(); fill(5, 8, 12, 170); rect(vx + 3, sy + 3, textWidth(et) + 12, 18, 5);
-        textoSis(et, vx + 9, sy + 16, 12.5, '#ffffff', LEFT, BOLD);
-    }
-    textoSis(doble ? (m ? i18n.t('emisión') : i18n.t('emisión · de lado')) : i18n.t('emisión'), vx + 8, yEm + 16, 12.5, '#dfe9f2', LEFT, BOLD);
+    // Rótulos de cada espectro (encima de las rayas)
+    capaCache('espec-rot', vx - 2, sy - 2, 300, alto + 4, [doble, m, vx, sy, alto, rowH].join('|'), () => {
+        if (doble) {
+            const et = m ? i18n.t('absorción') : i18n.t('absorción · de frente');
+            textSize(12.5); textFont(FUENTE_TEXTO); textStyle(BOLD);
+            noStroke(); fill(5, 8, 12, 170); rect(vx + 3, sy + 3, textWidth(et) + 12, 18, 5);
+            textoSis(et, vx + 9, sy + 16, 12.5, '#ffffff', LEFT, BOLD);
+        }
+        textoSis(doble ? (m ? i18n.t('emisión') : i18n.t('emisión · de lado')) : i18n.t('emisión'), vx + 8, yEm + 16, 12.5, '#dfe9f2', LEFT, BOLD);
+    });
     // Celebración: la raya rodeada de amarillo con dos chispas
     if (celebrando() && CELEB.wl && esVisible(CELEB.wl)) {
         const px = X(CELEB.wl), y0 = CELEB.doble ? sy : yEm, hh = CELEB.doble ? alto : hEm;
@@ -759,20 +905,6 @@ function drawEspectroscopio() {
         noFill(); stroke(THEME.change); strokeWeight(3); rect(-11, -hh / 2 - 2, 22, hh + 4, 6);
         chispa(16, -hh / 2 + 6, 7); chispa(-15, hh / 2 - 6, 5);
         pop();
-    }
-    // Regla en papel
-    const ry = sy + alto + 6;
-    stroke(tinta()); strokeWeight(1.5); fill(THEME.paper || '#d6e6f3'); rect(vx, ry, vw, 22, 4);
-    for (let l = 400; l <= 750; l += (m ? 50 : 25)) {
-        const px = X(l), grande = l % 50 === 0;
-        stroke(THEME.paperInk || '#24323f'); strokeWeight(1.5); line(px, ry, px, ry + (grande ? 8 : 5));
-        if (grande && (!m || l % 100 === 0)) textoSis(l + (l === 750 && !m ? ' nm' : ''), px, ry + 19, 11.5, THEME.paperInk || '#24323f', CENTER);
-    }
-    if (m) {
-        const ext = Object.entries(F.extLineas).filter(([k, v]) => v > 0.28 && (+k < 380 || (+k > 780 && +k <= 3000))).map(([k]) => +k).sort((a, b) => a - b);
-        const lista = [...new Set(ext.map(l => Math.round(l / 10) * 10 === l ? l : l))].filter((l, i, arr) => !arr.some(o => o !== l && Math.abs(o - l) <= 3 && (F.extLineas[o] || 0) > (F.extLineas[l] || 0)));
-        textoSis(lista.length ? i18n.t('UV e IR (no se ven): {lista}', { lista: lista.map(l => l + ' nm').join(' · ') }) : i18n.t('UV e IR (no se ven): ninguna raya todavía'),
-            vx, ry + 46, 12.5, '#e3edf5', LEFT, NORMAL, vw);
     }
 }
 
@@ -987,6 +1119,8 @@ function setup() {
     cv.elt.addEventListener('click', (e) => { const p = coordsLienzo(e, cv.elt); if (enZonaDisparo(p.x, p.y)) disparar(); });
     cv.elt.addEventListener('mousemove', (e) => { const p = coordsLienzo(e, cv.elt); cv.elt.style.cursor = enZonaDisparo(p.x, p.y) ? 'pointer' : ''; });
     frameRate(60);
+    // Pestaña oculta: sin dibujar ni avanzar la física (al volver no hay saltos: la física va por fotogramas)
+    document.addEventListener('visibilitychange', () => { if (document.hidden) noLoop(); else loop(); });
     if (document.fonts) document.fonts.load('600 12px Fredoka');
     iniciarSelectorTema();
     setupControles();
