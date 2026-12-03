@@ -120,7 +120,7 @@ const esVisible = (wl) => wl >= 380 && wl <= 780;
 // ─── ESTADO ──────────────────────────────────────────────────────
 const SPECTRUM_DECAY = 0.99985;   // las líneas tardan ~77 s en perder la mitad de su brillo
 const F = {
-  modo: 'fotones', clave: 'hidrogeno', atom: ATOMS_DATA.hidrogeno, pausa: false, frames: 0,
+  modo: 'fotones', clave: 'hidrogeno', atom: ATOMS_DATA.hidrogeno, frames: 0,
   // átomo único (fotones y colisión)
   nivel: 0, exciteTimer: 0, cascada: [], cascadaT: 0, angulo: -0.6, rElectron: 68, saltoDesde: null,
   // fotones
@@ -315,7 +315,6 @@ function dispararElectron() {
 
 // ─── PASO DE LA FÍSICA ───────────────────────────────────────────
 function pasoFisica() {
-  if (F.pausa) return;
   F.frames++;
   for (let i = 0; i < 401; i++) { F.espectro[i] *= SPECTRUM_DECAY; F.absorcion[i] *= SPECTRUM_DECAY; }
   for (const k in F.extLineas) { F.extLineas[k] *= SPECTRUM_DECAY; if (F.extLineas[k] < 0.01) delete F.extLineas[k]; }
