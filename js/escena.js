@@ -1138,7 +1138,9 @@ function setup() {
         onda:      urlParam.range('slider-wl'),
         fotones:   (v) => { const b = { uno: 'btn-foto-single', continua: 'btn-foto-rafaga' }[v]; if (b) $(b).click(); },
         flujo:     urlParam.range('slider-rate'),
-        energia:   urlParam.range('slider-eenergy'),
+        // «energia» mueve la energía de los electrones del modo en que se abre (Colisión o Gas);
+        // «voltaje» se mantiene como nombre antiguo de la del gas
+        energia:   (v) => { urlParam.range('slider-eenergy')(v); urlParam.range('slider-voltage')(v); },
         disparo:   (v) => { const b = { uno: 'btn-single', continuo: 'btn-rafaga' }[v]; if (b) $(b).click(); },
         voltaje:   urlParam.range('slider-voltage'),
         densidad:  urlParam.range('slider-density'),
