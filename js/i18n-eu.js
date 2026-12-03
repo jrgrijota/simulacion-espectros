@@ -236,4 +236,14 @@ window.I18N_EU = {
     "abrir la anterior": "ireki aurrekoa",
     "(hasta el 1 de marzo de 2027)": "(2027ko martxoaren 1era arte)",
     "Cerrar el aviso": "Itxi oharra",
+  // Transporte, enlace para clase y teclado (v1.3)
+  "Enlace para clase": "Klaserako esteka",
+  "Copia un enlace que abre la simulación tal como está ahora": "Simulazioa orain dagoen bezala irekitzen duen esteka kopiatzen du",
+  "el modo Fotones": "Fotoien modua",
+  "el modo Colisión": "Talka modua",
+  "el modo Gas ionizado": "Gas ionizatuaren modua",
+  "con {x}": "{x} erabiliz",
+  "luz de {n} nm": "{n} nm-ko argia",
+  "D: disparar un fotón o un electrón": "D: fotoi bat edo elektroi bat jaurti",
+  "L: borrar el espectro y empezar otra vez": "L: espektroa ezabatu eta berriz hasi"
 };

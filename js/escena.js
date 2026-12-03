@@ -481,11 +481,10 @@ function lampara(x, y, colLuz) {
 }
 // Paquetes que viajan por un haz (decorativo: el haz lleva luz)
 function paquetesHaz(x0, y0, x1, y1, colores) {
-    if (F.pausa && false) return;
     const n = 2, L = Math.hypot(x1 - x0, y1 - y0), ang = Math.atan2(y1 - y0, x1 - x0);
     for (let i = 0; i < n; i++) {
-        const t = ((F.frames * 1.6 + i * L / n) % L) / L;
-        const wl = colores[(Math.floor(F.frames * 1.6 / L) + i) % colores.length];
+        const t = (((F.frames + FR) * 1.6 + i * L / n) % L) / L;
+        const wl = colores[(Math.floor((F.frames + FR) * 1.6 / L) + i) % colores.length];
         paquete(lerp(x0, x1, t), lerp(y0, y1, t), ang, wl, 22, 3.2);
     }
 }
@@ -520,7 +519,7 @@ function objetoFotones(fase) {
 }
 function objetoColision(fase) {
     if (fase === 'din') {
-        if (F.electrones.some(e => !e.collided)) for (let i = 0; i < 3; i++) electronBola(118 + ((F.frames * 2 + i * 13) % 38), 150, 4.5);
+        if (F.electrones.some(e => !e.collided)) for (let i = 0; i < 3; i++) electronBola(118 + (((F.frames + FR) * 2 + i * 13) % 38), 150, 4.5);
         prisma(330, 130, 'din');
         return;
     }
@@ -654,7 +653,8 @@ function modeloAtomo() {
     // (las órbitas están en la capa fija de drawModelo)
     // Huella del salto: dónde estaba el electrón y por dónde ha saltado
     const s = F.saltoDesde, edad = s ? F.frames - s.t : 999;
-    const ex = Math.cos(F.angulo) * F.rElectron, ey = Math.sin(F.angulo) * F.rElectron;
+    const rE = F.rElectron + (A.radii[F.nivel] - F.rElectron) * (MOV_REDUCIDO ? 1 : 0.5) * FR, aE = F.angulo + 0.018 * FR;
+    const ex = Math.cos(aE) * rE, ey = Math.sin(aE) * rE;
     if (s && edad < 70) {
         const col = ultimoSalto && ultimoSalto.wl ? colorWl(ultimoSalto.wl) : color(COL.electron);
         const x0 = Math.cos(s.ang) * s.r, y0 = Math.sin(s.ang) * s.r;
@@ -664,9 +664,9 @@ function modeloAtomo() {
     }
     nucleo(11, A.nucleus);
     electronBola(ex, ey, 7.5);
-    for (const ph of F.fotonesIn) paquete(ph.x, ph.y, Math.atan2(ph.vy, ph.vx), ph.wl, 40, 5, ph.alpha);
-    for (const ph of F.fotonesOut) paquete(ph.x, ph.y, Math.atan2(ph.vy, ph.vx), ph.wl, 44, 6, ph.alpha);
-    for (const e of F.electrones) electronBola(e.x, e.y, 7, e.vx, e.vy, e.trail);
+    for (const ph of F.fotonesIn) paquete(ph.x + ph.vx * FR, ph.y + ph.vy * FR, Math.atan2(ph.vy, ph.vx), ph.wl, 40, 5, ph.alpha);
+    for (const ph of F.fotonesOut) paquete(ph.x + ph.vx * FR, ph.y + ph.vy * FR, Math.atan2(ph.vy, ph.vx), ph.wl, 44, 6, ph.alpha);
+    for (const e of F.electrones) electronBola(e.x + e.vx * FR, e.y + e.vy * FR, 7, e.vx, e.vy, e.trail);
 }
 function modeloGas() {
     const A = F.atom, esc = F.gasEsc || 0.2;
@@ -675,12 +675,12 @@ function modeloGas() {
         orbitas(A.radii, a.level, false, esc);
         nucleo(5, misterio ? '#c8d4e0' : A.nucleus);   // en el gas misterioso, el color no da pistas
         const re = A.radii[a.level] * esc;
-        electronBola(Math.cos(a.ang) * re, Math.sin(a.ang) * re, 4.2);
+        electronBola(Math.cos(a.ang + 0.03 * FR) * re, Math.sin(a.ang + 0.03 * FR) * re, 4.2);
         if (a.glowTimer > 0) aroDiscontinuo(0, 0, 2 * (A.radii[A.levels - 1] * esc + 7), THEME.change, 2, 5, 5);
         pop();
     }
-    for (const e of F.gasElectrones) electronBola(e.x, e.y, 5, e.vx, e.vy, e.trail);
-    for (const ph of F.fotonesOut) paquete(ph.x, ph.y, Math.atan2(ph.vy, ph.vx), ph.wl, 46, 6, ph.alpha);
+    for (const e of F.gasElectrones) electronBola(e.x + e.vx * FR, e.y + e.vy * FR, 5, e.vx, e.vy, e.trail);
+    for (const ph of F.fotonesOut) paquete(ph.x + ph.vx * FR, ph.y + ph.vy * FR, Math.atan2(ph.vy, ph.vx), ph.wl, 46, 6, ph.alpha);
     textoSis('−', -172, 6, 20, THEME.nivelTxt, CENTER, BOLD); textoSis('+', 172, 6, 20, THEME.nivelTxt, CENTER, BOLD);
 }
 function drawLeyenda(x, y) {
@@ -989,15 +989,7 @@ function limpiar() {
     limpiarFisica();
     limpiarEscena();
 }
-function alternarPausa() {
-    F.pausa = !F.pausa;
-    const b = $('btn-pausa');
-    b.querySelector('.btn-txt').textContent = i18n.t(F.pausa ? '▶ Reanudar' : '⏸ Pausar');
-    b.setAttribute('aria-pressed', String(F.pausa));
-    b.classList.toggle('active', F.pausa);
-}
 function disparar() {
-    if (F.pausa) return;
     if (F.modo === 'fotones' && F.fotonUnico) dispararFoton();
     else if (F.modo === 'colision' && F.eUnico) dispararElectron();
 }
@@ -1055,7 +1047,6 @@ function setupControles() {
     sl('slider-erate', (v) => { F.eFrec = v; });
     sl('slider-voltage', (v) => { F.voltaje = Math.round(v * 10) / 10; for (const e of F.gasElectrones) e.energy = F.voltaje; });
     sl('slider-density', (v) => { F.densidad = v; iniciarGas(); });
-    $('btn-pausa').addEventListener('click', alternarPausa);
     $('btn-reset').addEventListener('click', limpiar);
     $('btn-salir-misterio').addEventListener('click', () => salirMisterio(false));
     $('btn-misterio').addEventListener('click', empezarMisterio);
@@ -1082,15 +1073,15 @@ function setupControles() {
             sig.focus(); sig.click();
         });
     });
-    // Atajos: barra espaciadora (pausa), L (limpiar), D (disparar). La barra no
-    // actúa con el foco en un control (allí pulsa el control); L y D, sí, salvo
-    // al escribir, para poder disparar mientras se mueve un deslizador.
+    // Pausa, paso a paso y cámara lenta (barra espaciadora, «.»): js/escena-comun.js
+    iniciarTransporte({ hueco: '#transporte', calentar: 120 });   // con ?pausa=1, 2 s para que el haz o los electrones ya estén en pantalla
+    // Atajos: L (limpiar) y D (disparar). Actúan también con el foco en un control,
+    // salvo al escribir, para poder disparar mientras se mueve un deslizador.
     document.addEventListener('keydown', (e) => {
         if (e.ctrlKey || e.metaKey || e.altKey) return;
         const t = e.target, escribiendo = t.closest('textarea, select, [contenteditable]') || (t.tagName === 'INPUT' && t.type !== 'range' && t.type !== 'checkbox');
         if (escribiendo) return;
-        if (e.key === ' ') { if (t.closest('button, input, summary, a')) return; e.preventDefault(); alternarPausa(); }
-        else if (e.key === 'l' || e.key === 'L') limpiar();
+        if (e.key === 'l' || e.key === 'L') limpiar();
         else if (e.key === 'd' || e.key === 'D') disparar();
     });
     iniciarPopover('btn-ayuda', 'panel-ayuda');
@@ -1144,17 +1135,48 @@ function setup() {
         disparo:   (v) => { const b = { uno: 'btn-single', continuo: 'btn-rafaga' }[v]; if (b) $(b).click(); },
         voltaje:   urlParam.range('slider-voltage'),
         densidad:  urlParam.range('slider-density'),
+        frecuencia: urlParam.range('slider-erate'),
         retos:     (v) => { if (si(v)) abrirRetos(); },
+        ...TIEMPO.ui.urlParam,
     });
+    // Enlace para clase: los mismos parámetros que lee aplicarParametrosUrl
+    iniciarEnlaceClase({ ruta: 'espectros', parametros: parametrosClase, nota: notaClase });
+    ayudaTeclado('panel-ayuda', [i18n.t('D: disparar un fotón o un electrón'), i18n.t('L: borrar el espectro y empezar otra vez')]);
     mostrarValores();
     rehacerComposicion();
 }
 
+// Entre dos pasos de la simulación, a cámara lenta, los objetos se dibujan donde van a estar
+let FR = 0;
 function draw() {
     vigilarRendimiento();
     actualizarTema(TEMA_PROPIO);
     clear();
     fuenteJuego();
-    pasoFisica();
+    // Pausa, paso a paso y cámara lenta (js/escena-comun.js, apartado 10): un paso por fotograma a ritmo 1
+    for (let n = pasosDelFotograma(); n > 0; n--) pasoFisica();
+    FR = TIEMPO.pausa ? 0 : TIEMPO.fraccion;
     drawEscena();
+}
+
+// ═════════ ENLACE PARA CLASE (js/escena-comun.js, apartado 11) ═════════
+function parametrosClase(p) {
+    if (F.modo !== 'fotones') p.set('modo', F.modo);
+    if (!misterio && F.clave !== 'hidrogeno') p.set('elemento', F.clave);
+    if (F.modo === 'fotones') {
+        if (F.luz === 'mono') { p.set('luz', 'mono'); p.set('onda', String(F.monoWl)); }
+        if (F.fotonUnico) p.set('fotones', 'uno');
+        else if (F.flujo !== 1) p.set('flujo', String(F.flujo));
+    } else if (F.modo === 'colision') {
+        if (F.eEnergia !== 3) p.set('energia', String(F.eEnergia));
+        if (!F.eUnico) { p.set('disparo', 'continuo'); if (F.eFrec !== 3) p.set('frecuencia', String(F.eFrec)); }
+    } else {
+        if (F.voltaje !== 5) p.set('voltaje', String(F.voltaje));
+        if (F.densidad !== 10) p.set('densidad', String(F.densidad));
+    }
+}
+function notaClase(partes) {
+    partes.push(i18n.t({ fotones: 'el modo Fotones', colision: 'el modo Colisión', gas: 'el modo Gas ionizado' }[F.modo]));
+    if (!misterio) partes.push(i18n.t('con {x}', { x: nombres(ATOMS_DATA[F.clave]).el }));
+    if (F.modo === 'fotones' && F.luz === 'mono') partes.push(i18n.t('luz de {n} nm', { n: F.monoWl }));
 }

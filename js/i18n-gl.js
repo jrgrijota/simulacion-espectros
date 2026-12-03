@@ -236,4 +236,14 @@ window.I18N_GL = {
     "abrir la anterior": "abrir a anterior",
     "(hasta el 1 de marzo de 2027)": "(ata o 1 de marzo de 2027)",
     "Cerrar el aviso": "Pechar o aviso",
+  // Transporte, enlace para clase y teclado (v1.3)
+  "Enlace para clase": "Ligazón para a clase",
+  "Copia un enlace que abre la simulación tal como está ahora": "Copia unha ligazón que abre a simulación tal como está agora",
+  "el modo Fotones": "o modo Fotóns",
+  "el modo Colisión": "o modo Colisión",
+  "el modo Gas ionizado": "o modo Gas ionizado",
+  "con {x}": "con {x}",
+  "luz de {n} nm": "luz de {n} nm",
+  "D: disparar un fotón o un electrón": "D: disparar un fotón ou un electrón",
+  "L: borrar el espectro y empezar otra vez": "L: borrar o espectro e comezar de novo"
 };
