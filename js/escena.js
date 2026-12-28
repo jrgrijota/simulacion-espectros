@@ -1189,3 +1189,12 @@ function notaClase(partes) {
     if (!misterio) partes.push(i18n.t('con {x}', { x: nombres(ATOMS_DATA[F.clave]).el }));
     if (F.modo === 'fotones' && F.luz === 'mono') partes.push(i18n.t('luz de {n} nm', { n: F.monoWl }));
 }
+
+// ── Móvil girado (escena-comun v1.6) ─────────────────────────────
+// Lo principal, entero y grande; lo demás, en pestañas (rectángulos en unidades del lienzo de escritorio)
+window.LETRA_APAISADO = true;
+window.VISTAS_APAISADO = [
+    { nombre: 'Experimento', x: 0, y: 0, w: 890, h: 546 },
+    { nombre: 'Explicación', x: 890, y: 14, w: 440, h: 512 },
+    { nombre: 'Espectroscopio', x: 0, y: 546, w: 1330, h: 134, letra: false },
+];
