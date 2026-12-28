@@ -359,6 +359,15 @@ function foco(x, y, rx, ry) {
     g.addColorStop(0, 'rgba(45,119,173,0.55)'); g.addColorStop(1, 'rgba(45,119,173,0)');
     ctx.save(); ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
 }
+// «▢ gas: en realidad es invisible»: si no cabe legible en una línea, en dos
+function rotuloGasInvisible() {
+    const t = i18n.t('▢ gas: en realidad es invisible');
+    textFont(FUENTE_TEXTO); textSize(12);
+    if (textWidth(t) <= 200) { textoSis(t, 124, 232, 12, THEME.rotuloObj, LEFT, NORMAL, 200); return; }
+    const p = t.split(' '), mitad = Math.ceil(p.length / 2);
+    textoSis(p.slice(0, mitad).join(' '), 124, 226, 12, THEME.rotuloObj, LEFT, NORMAL, 200);
+    textoSis(p.slice(mitad).join(' '), 124, 226 + textSize() * 1.15, 12, THEME.rotuloObj, LEFT, NORMAL, 200);
+}
 function textoSis(txt, x, y, fs, col, alin = LEFT, peso = NORMAL, anchoMax = 0) {
     textFont(FUENTE_TEXTO); textSize(fs); textStyle(peso);
     if (anchoMax) { const w = textWidth(txt); if (w > anchoMax) textSize(textSize() * anchoMax / w, 'fija'); }   // encoge lo justo para caber
@@ -505,7 +514,7 @@ function objetoFotones(fase) {
     if (fase === 'tapa') {
         prisma(330, 130, 'tapa');
         lectura(2, 52, 96, blanca ? i18n.t('Blanca') : String(F.monoWl), blanca ? '' : 'nm', blanca ? 22 : 26);
-        textoSis(i18n.t('▢ gas: en realidad es invisible'), 124, 232, 12, THEME.rotuloObj, LEFT, NORMAL, 200);
+        rotuloGasInvisible();
         return;
     }
     foco(200, 150, 170, 170);
@@ -527,7 +536,7 @@ function objetoColision(fase) {
         ampolla(200, 150);
         prisma(330, 130, 'tapa');
         lectura(14, 62, 92, fmt(F.eEnergia, 1), 'eV', 26);
-        textoSis(i18n.t('▢ gas: en realidad es invisible'), 124, 232, 12, THEME.rotuloObj, LEFT, NORMAL, 200);
+        rotuloGasInvisible();
         return;
     }
     if (fase === 'din2') return;
