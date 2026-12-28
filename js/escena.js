@@ -620,7 +620,7 @@ function drawModelo() {
         fuenteJuego(); textStyle(BOLD); noStroke(); fill(THEME.text); textAlign(CENTER, CENTER);
         let txt = gas ? i18n.t('Modelo: así imaginamos los átomos del gas') : i18n.t('Modelo de Bohr: así imaginamos el átomo');
         if (ESC_MOVIL) txt = gas ? i18n.t('Modelo de los átomos del gas') : i18n.t('Modelo de Bohr del átomo');
-        textSize(16); if (textWidth(txt) > rt.w - 24) textSize(16 * (rt.w - 24) / textWidth(txt));
+        textSize(16); if (textWidth(txt) > rt.w - 24) textSize(textSize() * (rt.w - 24) / textWidth(txt), 'fija');   // encoge la letra ya agrandada
         text(txt, rt.x + rt.w / 2, rt.y + 17);
         textStyle(NORMAL);
         drawLeyenda(LEYENDA.x, LEYENDA.y);
@@ -754,7 +754,7 @@ function drawPanelEstado(m) {
         const anchoPie = w - 2 * pad - 132;
         textFont(FUENTE_TEXTO); textSize(compacto ? 14 : 15); textStyle(BOLD);
         const wPie = textWidth(pie.replace(/<[^>]+>/g, '')); textStyle(NORMAL);
-        if (wPie > anchoPie) textSize((compacto ? 14 : 15) * anchoPie / wPie);
+        if (wPie > anchoPie) textSize(textSize() * anchoPie / wPie, 'fija');   // encoge la letra ya agrandada
         noStroke(); fill(THEME.text);
         textoRico(partirRico(trozosRicos(pie), anchoPie + 4), x + pad, y + h - 34, 18);
         fuenteJuego();
