@@ -359,6 +359,15 @@ function foco(x, y, rx, ry) {
     g.addColorStop(0, 'rgba(45,119,173,0.55)'); g.addColorStop(1, 'rgba(45,119,173,0)');
     ctx.save(); ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
 }
+// «▢ gas: en realidad es invisible»: si no cabe legible en una línea, en dos
+function rotuloGasInvisible() {
+    const t = i18n.t('▢ gas: en realidad es invisible');
+    textFont(FUENTE_TEXTO); textSize(12);
+    if (textWidth(t) <= 200) { textoSis(t, 124, 232, 12, THEME.rotuloObj, LEFT, NORMAL, 200); return; }
+    const p = t.split(' '), mitad = Math.ceil(p.length / 2);
+    textoSis(p.slice(0, mitad).join(' '), 124, 226, 12, THEME.rotuloObj, LEFT, NORMAL, 200);
+    textoSis(p.slice(mitad).join(' '), 124, 226 + textSize() * 1.15, 12, THEME.rotuloObj, LEFT, NORMAL, 200);
+}
 function textoSis(txt, x, y, fs, col, alin = LEFT, peso = NORMAL, anchoMax = 0) {
     textFont(FUENTE_TEXTO); textSize(fs); textStyle(peso);
     if (anchoMax) { const w = textWidth(txt); if (w > anchoMax) textSize(textSize() * anchoMax / w, 'fija'); }   // encoge lo justo para caber
@@ -505,7 +514,7 @@ function objetoFotones(fase) {
     if (fase === 'tapa') {
         prisma(330, 130, 'tapa');
         lectura(2, 52, 96, blanca ? i18n.t('Blanca') : String(F.monoWl), blanca ? '' : 'nm', blanca ? 22 : 26);
-        textoSis(i18n.t('▢ gas: en realidad es invisible'), 124, 232, 12, THEME.rotuloObj, LEFT, NORMAL, 200);
+        rotuloGasInvisible();
         return;
     }
     foco(200, 150, 170, 170);
@@ -527,7 +536,7 @@ function objetoColision(fase) {
         ampolla(200, 150);
         prisma(330, 130, 'tapa');
         lectura(14, 62, 92, fmt(F.eEnergia, 1), 'eV', 26);
-        textoSis(i18n.t('▢ gas: en realidad es invisible'), 124, 232, 12, THEME.rotuloObj, LEFT, NORMAL, 200);
+        rotuloGasInvisible();
         return;
     }
     if (fase === 'din2') return;
@@ -620,7 +629,7 @@ function drawModelo() {
         fuenteJuego(); textStyle(BOLD); noStroke(); fill(THEME.text); textAlign(CENTER, CENTER);
         let txt = gas ? i18n.t('Modelo: así imaginamos los átomos del gas') : i18n.t('Modelo de Bohr: así imaginamos el átomo');
         if (ESC_MOVIL) txt = gas ? i18n.t('Modelo de los átomos del gas') : i18n.t('Modelo de Bohr del átomo');
-        textSize(16); if (textWidth(txt) > rt.w - 24) textSize(16 * (rt.w - 24) / textWidth(txt));
+        textSize(16); if (textWidth(txt) > rt.w - 24) textSize(textSize() * (rt.w - 24) / textWidth(txt), 'fija');   // encoge la letra ya agrandada
         text(txt, rt.x + rt.w / 2, rt.y + 17);
         textStyle(NORMAL);
         drawLeyenda(LEYENDA.x, LEYENDA.y);
@@ -754,7 +763,7 @@ function drawPanelEstado(m) {
         const anchoPie = w - 2 * pad - 132;
         textFont(FUENTE_TEXTO); textSize(compacto ? 14 : 15); textStyle(BOLD);
         const wPie = textWidth(pie.replace(/<[^>]+>/g, '')); textStyle(NORMAL);
-        if (wPie > anchoPie) textSize((compacto ? 14 : 15) * anchoPie / wPie);
+        if (wPie > anchoPie) textSize(textSize() * anchoPie / wPie, 'fija');   // encoge la letra ya agrandada
         noStroke(); fill(THEME.text);
         textoRico(partirRico(trozosRicos(pie), anchoPie + 4), x + pad, y + h - 34, 18);
         fuenteJuego();
@@ -1180,3 +1189,12 @@ function notaClase(partes) {
     if (!misterio) partes.push(i18n.t('con {x}', { x: nombres(ATOMS_DATA[F.clave]).el }));
     if (F.modo === 'fotones' && F.luz === 'mono') partes.push(i18n.t('luz de {n} nm', { n: F.monoWl }));
 }
+
+// ── Móvil girado (escena-comun v1.6) ─────────────────────────────
+// Lo principal, entero y grande; lo demás, en pestañas (rectángulos en unidades del lienzo de escritorio)
+window.LETRA_APAISADO = true;
+window.VISTAS_APAISADO = [
+    { nombre: 'Experimento', x: 0, y: 0, w: 890, h: 546 },
+    { nombre: 'Explicación', x: 890, y: 14, w: 440, h: 512 },
+    { nombre: 'Espectroscopio', x: 0, y: 546, w: 1330, h: 134, letra: false },
+];

@@ -1,5 +1,9 @@
 // Traducciones al inglés de la interfaz (se usan con ?lang=en; ver js/i18n.js).
 window.I18N_EN = {
+  // Pestañas del móvil girado
+  "Experimento": "Experiment",
+  "Explicación": "Explanation",
+  "Qué se ve": "What you see",
   // Título y cabecera
   "Espectros atómicos — Simulación interactiva": "Atomic spectra — Interactive simulation",
   "Espectros atómicos": "Atomic spectra",

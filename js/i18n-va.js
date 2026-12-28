@@ -1,6 +1,10 @@
 // Traducció de la interfície al valencià, norma de l’AVL (s’usa amb ?lang=va). Vegeu js/i18n.js.
 // Partix del català (i18n-ca.js) adaptat al valencià; per a afegir textos, editeu este fitxer directament.
 window.I18N_VA = {
+  // Pestañas del móvil girado
+  "Experimento": "Experiment",
+  "Explicación": "Explicació",
+  "Qué se ve": "Què es veu",
   "Espectros atómicos — Simulación interactiva": "Espectres atòmics — Simulació interactiva",
   "Espectros atómicos": "Espectres atòmics",
   "Modo": "Mode",
@@ -93,7 +97,7 @@ window.I18N_VA = {
   "Ver saltos": "Veure salts",
   "Saltos del átomo": "Salts de l'àtom",
   "Saltos del {nombre}": "Salts {del}",
-  "Se verán al acertar el gas misterioso.": "Es veuran quan encertis el gas misteriós.",
+  "Se verán al acertar el gas misterioso.": "Es veuran quan encertes el gas misteriós.",
   "Salto": "Salt",
   "Tipo": "Tipus",
   "visible": "visible",
@@ -148,7 +152,7 @@ window.I18N_VA = {
   "Niveles de energía": "Nivells d'energia",
   "(la altura es energía, no distancia)": "(l'altura és energia, no distància)",
   "(altura = energía)": "(altura = energia)",
-  "La escalera de este gas se verá al acertar.": "L'escala d'este gas es veurà quan l'encertis.",
+  "La escalera de este gas se verá al acertar.": "L'escala d'este gas es veurà quan l'encertes.",
   "✓ llega": "✓ hi arriba",
   "✗ no llega": "✗ no hi arriba",
   "Excitados: <strong>{x} de {n}</strong> · fotones: <strong>{f}</strong>": "Excitats: <strong>{x} de {n}</strong> · fotons: <strong>{f}</strong>",
@@ -167,7 +171,7 @@ window.I18N_VA = {
   "emisión · de lado": "emissió · de costat",
   "UV e IR (no se ven): {lista}": "UV i IR (no es veuen): {lista}",
   "UV e IR (no se ven): ninguna raya todavía": "UV i IR (no es veuen): cap ratlla encara",
-  "Gas misterioso: mira sus rayas y pulsa el elemento que creas.": "Gas misteriós: mira les seues ratlles i prem l'element que creguis.",
+  "Gas misterioso: mira sus rayas y pulsa el elemento que creas.": "Gas misteriós: mira les seues ratlles i prem l'element que cregues.",
   "Racha: {r} de 3.": "Ratxa: {r} de 3.",
   "La luz blanca atraviesa el {nombre}.": "La llum blanca travessa {el}.",
   "La luz de {wl} nm atraviesa el {nombre}.": "La llum de {wl} nm travessa {el}.",
@@ -201,7 +205,7 @@ window.I18N_VA = {
   "EMITE {wl} nm · IR": "EMET {wl} nm · IR",
   "Baja de <strong>{de} a {a}</strong> y suelta un fotón infrarrojo de {wl} nm: no se ve, pero el espectroscopio lo marca en la caja IR.": "Baixa de <strong>{de} a {a}</strong> i deixa anar un fotó infraroig de {wl} nm: no es veu, però l'espectroscopi el marca a la caixa IR.",
   "EXCITADO": "EXCITAT",
-  "El electrón llega con <strong>{llega} eV</strong> y cede {dE} eV: lo que cuesta subir de {de} a {a}. Sigue con {resto} eV.": "L'electró arriba amb <strong>{llega} eV</strong> i cedix {dE} eV: el que costa pujar de {de} a {a}. Continua amb {resto} eV.",
+  "El electrón llega con <strong>{llega} eV</strong> y cede {dE} eV: lo que cuesta subir de {de} a {a}. Sigue con {resto} eV.": "L'electró arriba amb <strong>{llega} eV</strong> i cedix {dE} eV: el que costa pujar de {de} a {a}. Continua amb {reste} eV.",
   "CHOQUE SIN SALTO": "XOC SENSE SALT",
   "Con {llega} eV no llega al primer salto ({min} eV): rebota con la misma energía y el átomo no cambia.": "Amb {llega} eV no arriba al primer salt ({min} eV): rebota amb la mateixa energia i l'àtom no canvia.",
   "PASA DE LARGO": "PASSA DE LLARG",
